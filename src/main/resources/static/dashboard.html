@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreshWash - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+        }
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        .sidebar-gradient {
+            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+        }
+        .status-badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+        }
+        .status-pending {
+            background-color: #fef3c7;
+            color: #d97706;
+        }
+        .status-washing {
+            background-color: #dbeafe;
+            color: #1d4ed8;
+        }
+        .status-ready {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        .status-completed {
+            background-color: #f3f4f6;
+            color: #374151;
+        }
+    </style>
+    <script>
+        // Mock data for demonstration
+        const mockItems = [
+            {
+                id: 1,
+                name: "Cotton Shirts",
+                description: "5 items - Regular wash",
+                imageUrl: "https://images.unsplash.com/photo-1586790170083-2f9ceadc732d?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
+                status: "washing",
+                date: "2023-06-15",
+                price: "$12.50"
+            },
+            {
+                id: 2,
+                name: "Bed Linens",
+                description: "Queen size sheets & pillowcases",
+                imageUrl: "https://images.unsplash.com/photo-1582582621959-48d27397dc69?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
+                status: "ready",
+                date: "2023-06-14",
+                price: "$18.00"
+            },
+            {
+                id: 3,
+                name: "Winter Jackets",
+                description: "3 heavy jackets - Dry clean",
+                imageUrl: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
+                status: "pending",
+                date: "2023-06-16",
+                price: "$25.00"
+            },
+            {
+                id: 4,
+                name: "Work Uniforms",
+                description: "2 sets - Stain treatment",
+                imageUrl: "https://images.unsplash.com/photo-1598034370651-9d3d11f460d5?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
+                status: "completed",
+                date: "2023-06-10",
+                price: "$15.75"
+            }
+        ];
+
+        async function fetchItems() {
+            try {
+                const res = await fetch('/api/items');
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data) && data.length) {
+                        const today = new Date().toISOString().slice(0, 10);
+                        return data.map(d => ({
+                            id: d.id,
+                            name: d.name,
+                            description: d.description || '',
+                            imageUrl: d.imageUrl || 'https://via.placeholder.com/400x200?text=Laundry+Item',
+                            status: 'ready',
+                            date: today,
+                            price: '$0.00'
+                        }));
+                    }
+                }
+            } catch (e) { /* ignore and fall back */ }
+            return mockItems;
+        }
+
+        function getStatusText(status) {
+            const statusMap = {
+                'pending': 'Pending',
+                'washing': 'Washing',
+                'ready': 'Ready for Pickup',
+                'completed': 'Completed'
+            };
+            return statusMap[status] || status;
+        }
+
+        function renderItems(items) {
+            const container = document.getElementById('items-grid');
+            if (!container) return;
+
+            container.innerHTML = '';
+
+            if (items.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <i class="fas fa-tshirt text-4xl text-gray-300 mb-4"></i>
+                        <h3 class="text-lg font-medium text-gray-500">No laundry items yet</h3>
+                        <p class="text-gray-400 mt-1">Your laundry items will appear here once you place an order.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            items.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl shadow-sm overflow-hidden card-hover border border-gray-100';
+                card.innerHTML = `
+                    <div class="relative">
+                        <img class="w-full h-40 object-cover" src="${item.imageUrl}" alt="${item.name}">
+                        <span class="status-badge absolute top-3 right-3 ${'status-' + item.status}">${getStatusText(item.status)}</span>
+                    </div>
+                    <div class="p-4">
+                        <div class="flex justify-between items-start mb-2">
+                            <h4 class="font-semibold text-gray-800">${item.name}</h4>
+                            <span class="font-medium text-blue-600">${item.price}</span>
+                        </div>
+                        <p class="text-sm text-gray-600 mb-3">${item.description}</p>
+                        <div class="flex justify-between items-center text-xs text-gray-500">
+                            <span><i class="far fa-calendar mr-1"></i> ${item.date}</span>
+                            <button class="text-blue-500 hover:text-blue-700 font-medium">View Details</button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function reloadItems() {
+            const items = await fetchItems();
+            renderItems(items);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // For demo purposes, create a mock user if none exists
+            let userJson = sessionStorage.getItem('user');
+            if (!userJson) {
+                const mockUser = {
+                    firstName: "John",
+                    lastName: "Doe",
+                    email: "john.doe@example.com",
+                    phone: "+1 (555) 123-4567",
+                    joinDate: "2023-01-15"
+                };
+                sessionStorage.setItem('user', JSON.stringify(mockUser));
+                userJson = JSON.stringify(mockUser);
+            }
+
+            const user = JSON.parse(userJson);
+            document.getElementById('welcome').textContent = `Welcome back, ${user.firstName}!`;
+            document.getElementById('user-name').textContent = `${user.firstName} ${user.lastName}`;
+            document.getElementById('user-email').textContent = user.email;
+            document.getElementById('user-phone').textContent = user.phone;
+            document.getElementById('member-since').textContent = `Member since ${new Date(user.joinDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`;
+
+            reloadItems();
+        });
+
+        function logout() {
+            sessionStorage.removeItem('user');
+            window.location.href = '/login.html';
+        }
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<!-- Header -->
+<div class="gradient-bg text-white p-4 shadow-lg">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+            <i class="fas fa-tshirt text-2xl"></i>
+            <h1 class="text-2xl font-bold">FreshWash</h1>
+        </div>
+        <div class="flex items-center space-x-4">
+            <button class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg transition duration-200 flex items-center">
+                <i class="fas fa-bell mr-2"></i> Notifications
+            </button>
+            <button class="bg-white text-blue-600 px-4 py-2 rounded-lg font-medium hover:bg-blue-50 transition duration-200 flex items-center" onclick="logout()">
+                <i class="fas fa-sign-out-alt mr-2"></i> Logout
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="max-w-7xl mx-auto p-4 md:p-6 flex flex-col md:flex-row gap-6">
+    <!-- Sidebar/User Info -->
+    <div class="md:w-1/4">
+        <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
+            <div class="text-center mb-6">
+                <div class="w-20 h-20 bg-gradient-to-r from-blue-400 to-blue-600 rounded-full mx-auto flex items-center justify-center text-white text-2xl font-bold mb-3">
+                    ${user ? user.firstName.charAt(0) + user.lastName.charAt(0) : 'JD'}
+                </div>
+                <h2 id="user-name" class="text-xl font-semibold text-gray-800"></h2>
+                <p id="user-email" class="text-gray-600 text-sm"></p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex items-center text-gray-600">
+                    <i class="fas fa-phone-alt w-5 mr-3 text-blue-500"></i>
+                    <span id="user-phone"></span>
+                </div>
+                <div class="flex items-center text-gray-600">
+                    <i class="far fa-calendar w-5 mr-3 text-blue-500"></i>
+                    <span id="member-since"></span>
+                </div>
+                <div class="flex items-center text-gray-600">
+                    <i class="fas fa-map-marker-alt w-5 mr-3 text-blue-500"></i>
+                    <span>123 Main St, Anytown, USA</span>
+                </div>
+            </div>
+
+            <button id="open-profile" class="w-full mt-6 bg-blue-50 text-blue-600 hover:bg-blue-100 py-2 rounded-lg font-medium transition duration-200 flex items-center justify-center">
+                <i class="fas fa-edit mr-2"></i> Edit Profile
+            </button>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="bg-gradient-to-br from-blue-500 to-blue-700 text-white rounded-xl shadow-sm p-6">
+            <h3 class="font-semibold mb-4 flex items-center">
+                <i class="fas fa-chart-line mr-2"></i> This Month
+            </h3>
+            <div class="space-y-4">
+                <div class="flex justify-between items-center">
+                    <span>Orders</span>
+                    <span class="font-semibold">4</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span>Spent</span>
+                    <span class="font-semibold">$71.25</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span>Avg. Rating</span>
+                    <span class="font-semibold">4.8/5</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="md:w-3/4">
+        <!-- Welcome Card -->
+        <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
+            <h2 id="welcome" class="text-2xl font-bold text-gray-800 mb-2"></h2>
+            <p class="text-gray-600">Here's an overview of your laundry orders and account activity.</p>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+                <div class="bg-blue-50 rounded-lg p-4 text-center">
+                    <div class="text-blue-600 text-2xl font-bold">4</div>
+                    <div class="text-sm text-gray-600">Active Orders</div>
+                </div>
+                <div class="bg-green-50 rounded-lg p-4 text-center">
+                    <div class="text-green-600 text-2xl font-bold">12</div>
+                    <div class="text-sm text-gray-600">Total Orders</div>
+                </div>
+                <div class="bg-purple-50 rounded-lg p-4 text-center">
+                    <div class="text-purple-600 text-2xl font-bold">2</div>
+                    <div class="text-sm text-gray-600">Ready for Pickup</div>
+                </div>
+                <div class="bg-yellow-50 rounded-lg p-4 text-center">
+                    <div class="text-yellow-600 text-2xl font-bold">1</div>
+                    <div class="text-sm text-gray-600">Pending</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Laundry Items Section -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-lg font-semibold text-gray-800">Your Laundry Items</h3>
+                <div class="flex items-center gap-2">
+                    <button id="open-payments" class="bg-green-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-700 transition duration-200 flex items-center"><i class="fas fa-receipt mr-2"></i> Payments</button>
+                    <button id="open-order" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition duration-200 flex items-center">
+                    <i class="fas fa-plus mr-2"></i> New Order
+                    </button>
+                </div>
+            </div>
+
+            <div id="items-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Payments Modal -->
+<div id="payments-modal" class="hidden fixed inset-0 bg-black/40 items-center justify-center">
+    <div class="bg-white rounded-xl shadow-lg w-full max-w-3xl p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">Payments & Invoices</h3>
+            <button id="close-payments" class="text-gray-600"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <h4 class="font-semibold mb-2">Your Invoices</h4>
+                <div id="invoice-list" class="space-y-3"></div>
+            </div>
+            <div>
+                <h4 class="font-semibold mb-2">Make a Payment</h4>
+                <form id="payment-form" class="space-y-3">
+                    <select id="pay-invoice" class="border rounded px-3 py-2 w-full"></select>
+                    <select id="pay-method" class="border rounded px-3 py-2 w-full">
+                        <option value="CASH_ON_DELIVERY">Cash on Delivery</option>
+                        <option value="CARD">Card</option>
+                        <option value="MOBILE_WALLET">Mobile Wallet</option>
+                    </select>
+                    <input id="pay-amount" type="number" step="0.01" placeholder="Amount" class="border rounded px-3 py-2 w-full">
+                    <button class="bg-green-600 text-white px-4 py-2 rounded" type="submit">Pay</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    </div>
+
+<!-- New Order Modal -->
+<div id="order-modal" class="hidden fixed inset-0 bg-black/40 items-center justify-center">
+    <div class="bg-white rounded-xl shadow-lg w-full max-w-lg p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">Place New Order</h3>
+            <button id="close-order" class="text-gray-600"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="order-form" class="space-y-3">
+            <label class="block text-sm">Service Type</label>
+            <select id="order-type" class="border rounded px-3 py-2 w-full">
+                <option value="WASH">Wash</option>
+                <option value="DRY">Dry</option>
+                <option value="IRON">Iron</option>
+            </select>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm">Pickup Time</label>
+                    <input id="pickup-time" type="datetime-local" class="border rounded px-3 py-2 w-full">
+                </div>
+                <div>
+                    <label class="block text-sm">Drop-off Time</label>
+                    <input id="dropoff-time" type="datetime-local" class="border rounded px-3 py-2 w-full">
+                </div>
+            </div>
+            <label class="block text-sm">Fulfillment</label>
+            <select id="fulfillment" class="border rounded px-3 py-2 w-full">
+                <option value="STORE_PICKUP">Store Pickup</option>
+                <option value="DELIVERY">Delivery</option>
+            </select>
+            <label class="block text-sm">Special Instructions</label>
+            <textarea id="order-notes" class="border rounded px-3 py-2 w-full" rows="3"></textarea>
+            <button class="bg-blue-600 text-white px-4 py-2 rounded" type="submit">Submit</button>
+        </form>
+    </div>
+    </div>
+
+<script>
+    // Orders UI wiring
+    function renderOrderTimeline(order, timeline) {
+        const steps = ['PICKUP','CLEANING','DELIVERY','COMPLETED'];
+        const currentIdx = steps.indexOf(order.status);
+        return `
+        <div class="flex items-center text-xs text-gray-600 mt-3">
+            ${steps.map((s, idx) => `
+                <div class=\"flex items-center\">
+                    <div class=\"w-6 h-6 rounded-full flex items-center justify-center ${idx<=currentIdx?'bg-blue-600 text-white':'bg-gray-200 text-gray-500'}\">${idx+1}</div>
+                    ${idx<steps.length-1?'<div class=\\"w-10 h-0.5 '+(idx<currentIdx?'bg-blue-600':'bg-gray-200')+' mx-1\\"></div>':''}
+                </div>`).join('')}
+        </div>`;
+    }
+
+    async function fetchOrders(email) {
+        try {
+            const res = await fetch(`/api/orders?email=${encodeURIComponent(email)}`);
+            return res.ok ? await res.json() : [];
+        } catch { return []; }
+    }
+
+    async function fetchTimeline(orderId) {
+        try {
+            const res = await fetch(`/api/orders/${orderId}/timeline`);
+            return res.ok ? await res.json() : [];
+        } catch { return []; }
+    }
+
+    async function renderOrders(email) {
+        const list = await fetchOrders(email);
+        const container = document.getElementById('items-grid');
+        container.innerHTML = '';
+        for (const o of list) {
+            const t = await fetchTimeline(o.id);
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-xl shadow-sm overflow-hidden card-hover border border-gray-100 p-4';
+            card.innerHTML = `
+                <div class=\"flex justify-between items-start\">
+                    <div>
+                        <div class=\"text-sm text-gray-500\">#${o.id}</div>
+                        <h4 class=\"font-semibold text-gray-800\">${o.serviceType} Service</h4>
+                        <div class=\"text-xs text-gray-500\">Status: ${o.status}</div>
+                    </div>
+                    <div class=\"flex gap-2\">
+                        <button class=\"text-blue-600\" data-act=\"repeat\" data-id=\"${o.id}\">Repeat</button>
+                        <button class=\"text-red-600\" data-act=\"cancel\" data-id=\"${o.id}\">Cancel</button>
+                    </div>
+                </div>
+                ${o.specialInstructions?`<div class=\\"mt-2 text-sm text-gray-600\\">Notes: ${o.specialInstructions}</div>`:''}
+                ${renderOrderTimeline(o, t)}
+            `;
+            container.appendChild(card);
+        }
+        container.querySelectorAll('button[data-act="cancel"]').forEach(b=>b.addEventListener('click', async (e)=>{
+            const id=e.currentTarget.getAttribute('data-id');
+            const res=await fetch(`/api/orders/${id}/cancel`,{method:'POST'});
+            if(res.ok) initOrders(); else alert('Failed to cancel');
+        }));
+        container.querySelectorAll('button[data-act="repeat"]').forEach(b=>b.addEventListener('click', async (e)=>{
+            const id=e.currentTarget.getAttribute('data-id');
+            const res=await fetch(`/api/orders/${id}/repeat`,{method:'POST'});
+            if(res.status===201) initOrders(); else alert('Failed to repeat');
+        }));
+    }
+
+    async function initOrders() {
+        const user = JSON.parse(sessionStorage.getItem('user')||'{}');
+        if (!user.email) return;
+        await renderOrders(user.email);
+    }
+
+    (function setupOrderModal(){
+        const open=document.getElementById('open-order');
+        const modal=document.getElementById('order-modal');
+        const close=document.getElementById('close-order');
+        const form=document.getElementById('order-form');
+        if(open) open.addEventListener('click',()=>{ modal.classList.remove('hidden'); modal.classList.add('flex'); });
+        if(close) close.addEventListener('click',()=>{ modal.classList.add('hidden'); modal.classList.remove('flex'); });
+        if(form) form.addEventListener('submit', async (e)=>{
+            e.preventDefault();
+            const user = JSON.parse(sessionStorage.getItem('user')||'{}');
+            if (!user.email) { alert('Please log in again'); return; }
+            const serviceType=(document.getElementById('order-type')).value;
+            const specialInstructions=(document.getElementById('order-notes')).value.trim();
+            const fulfillment=(document.getElementById('fulfillment')).value;
+            const pickup = (document.getElementById('pickup-time')).value;
+            const dropoff = (document.getElementById('dropoff-time')).value;
+            const res=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'}, body: JSON.stringify({ userEmail: user.email, serviceType, specialInstructions })});
+            if(res.status===201){
+                const order = await res.json();
+                // Create schedules if provided
+                try {
+                    if (pickup) {
+                        const ps = new Date(pickup);
+                        const pe = new Date(ps.getTime()+60*60*1000); // 1-hour window
+                        await fetch('/api/schedule', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ orderId: order.id, type: 'PICKUP', slotStart: ps.toISOString().slice(0,19), slotEnd: pe.toISOString().slice(0,19), staffEmail: '', routeNotes: '' }) });
+                    }
+                    if (fulfillment === 'DELIVERY' && dropoff) {
+                        const ds = new Date(dropoff);
+                        const de = new Date(ds.getTime()+60*60*1000);
+                        await fetch('/api/schedule', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ orderId: order.id, type: 'DROPOFF', slotStart: ds.toISOString().slice(0,19), slotEnd: de.toISOString().slice(0,19), staffEmail: '', routeNotes: '' }) });
+                    }
+                } catch {}
+                modal.classList.add('hidden'); modal.classList.remove('flex'); initOrders();
+            } else { alert('Failed to place order'); }
+        });
+    })();
+
+    document.addEventListener('DOMContentLoaded', initOrders);
+
+    // Payments wiring
+    async function loadInvoices(email){ const r=await fetch(`/api/billing/invoices/user?email=${encodeURIComponent(email)}`); return r.ok?await r.json():[]; }
+    async function ensureInvoicesForOrders(email){
+        // Make sure invoices exist for all user orders
+        try{
+            const ordersRes = await fetch(`/api/orders?email=${encodeURIComponent(email)}`);
+            if(!ordersRes.ok) return;
+            const orders = await ordersRes.json();
+            for(const o of orders){
+                await fetch(`/api/billing/invoices/generate/${o.id}`, { method: 'POST' });
+            }
+        } catch {}
+    }
+    async function loadPayments(invoiceId){ const r=await fetch(`/api/billing/payments?invoiceId=${invoiceId}`); return r.ok?await r.json():[]; }
+    async function renderInvoices(email){
+        const list = await loadInvoices(email);
+        const wrap = document.getElementById('invoice-list');
+        const select = document.getElementById('pay-invoice');
+        wrap.innerHTML=''; select.innerHTML='';
+        const ph = document.createElement('option'); ph.value=''; ph.textContent='Select an invoice'; ph.disabled = true; ph.selected = true; select.appendChild(ph);
+        list.forEach(inv=>{
+            const div=document.createElement('div');
+            div.className='border rounded p-3';
+            div.innerHTML=`<div class=\"flex items-center justify-between\"><div>#${inv.id} - ${inv.status}</div><div class=\"font-semibold\">${inv.total}</div></div><div id=\"ph-${inv.id}\" class=\"text-sm text-gray-600 mt-2\"></div>`;
+            wrap.appendChild(div);
+            const opt=document.createElement('option'); opt.value=inv.id; opt.textContent=`Invoice #${inv.id} - ${inv.total}`; select.appendChild(opt);
+            loadPayments(inv.id).then(ph=>{ const el=document.getElementById(`ph-${inv.id}`); if(!el) return; if(!ph.length){ el.textContent='No payments yet'; return;} el.innerHTML=ph.map(p=>`Paid ${p.amount} via ${p.method} on ${new Date(p.paidAt).toLocaleString()}`).join('<br>'); });
+        });
+    }
+    (function setupPayments(){
+        const open=document.getElementById('open-payments');
+        const modal=document.getElementById('payments-modal');
+        const close=document.getElementById('close-payments');
+        const form=document.getElementById('payment-form');
+        if(open) open.addEventListener('click', async ()=>{ const u=JSON.parse(sessionStorage.getItem('user')||'{}'); if(!u.email) return; await ensureInvoicesForOrders(u.email); await renderInvoices(u.email); modal.classList.remove('hidden'); modal.classList.add('flex'); });
+        if(close) close.addEventListener('click', ()=>{ modal.classList.add('hidden'); modal.classList.remove('flex'); });
+        if(form) form.addEventListener('submit', async (e)=>{ e.preventDefault(); const invoiceId=parseInt(document.getElementById('pay-invoice').value,10); const method=document.getElementById('pay-method').value; const amount=parseFloat(document.getElementById('pay-amount').value); if(!invoiceId||!amount){ alert('Select invoice and amount'); return;} const r=await fetch('/api/billing/payments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({invoiceId,method,amount})}); if(r.status===201){ alert('Payment recorded'); const u=JSON.parse(sessionStorage.getItem('user')||'{}'); await renderInvoices(u.email); } else { alert('Payment failed'); } });
+    })();
+</script>
+<!-- Inquiries Bubble -->
+<button id="inq-bubble" title="Inquiries" class="fixed bottom-6 right-6 bg-blue-600 hover:bg-blue-700 text-white rounded-full w-14 h-14 shadow-lg flex items-center justify-center">
+    <i class="fas fa-comments"></i>
+    </button>
+
+<!-- Inquiries Panel -->
+<div id="inq-panel" class="hidden fixed inset-0 bg-black/40 items-center justify-center">
+    <div class="bg-white rounded-xl shadow-lg w-full max-w-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">Your Inquiries</h3>
+            <button id="inq-close" class="text-gray-600"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="inq-form" class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+            <input id="inq-subject" class="border rounded px-3 py-2 md:col-span-1" placeholder="Subject" required>
+            <input id="inq-message" class="border rounded px-3 py-2 md:col-span-2" placeholder="Message" required>
+            <div class="md:col-span-3">
+                <button class="bg-blue-600 text-white px-4 py-2 rounded" type="submit">Add Inquiry</button>
+            </div>
+        </form>
+        <div id="inq-list" class="divide-y"></div>
+    </div>
+    </div>
+
+<!-- Profile Modal -->
+<div id="profile-modal" class="hidden fixed inset-0 bg-black/40 items-center justify-center">
+    <div class="bg-white rounded-xl shadow-lg w-full max-w-lg p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">Edit Profile</h3>
+            <button id="close-profile" class="text-gray-600"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="profile-form" class="space-y-3">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input id="pf-first" class="border rounded px-3 py-2" placeholder="First name" required>
+                <input id="pf-last" class="border rounded px-3 py-2" placeholder="Last name" required>
+            </div>
+            <input id="pf-phone" class="border rounded px-3 py-2" placeholder="Phone">
+            <input id="pf-address" class="border rounded px-3 py-2" placeholder="Address">
+            <button class="bg-blue-600 text-white px-4 py-2 rounded" type="submit">Save</button>
+        </form>
+    </div>
+    </div>
+
+<script>
+    // Profile modal wiring
+    document.addEventListener('DOMContentLoaded', () => {
+        const openBtn = document.getElementById('open-profile');
+        const modal = document.getElementById('profile-modal');
+        const closeBtn = document.getElementById('close-profile');
+        const form = document.getElementById('profile-form');
+        if (openBtn) {
+            openBtn.addEventListener('click', () => {
+                const user = JSON.parse(sessionStorage.getItem('user'));
+                if (user) {
+                    document.getElementById('pf-first').value = user.firstName || '';
+                    document.getElementById('pf-last').value = user.lastName || '';
+                    document.getElementById('pf-phone').value = user.phone || '';
+                    document.getElementById('pf-address').value = user.address || '';
+                }
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            });
+        }
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => { modal.classList.add('hidden'); modal.classList.remove('flex'); });
+        }
+        if (form) {
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const user = JSON.parse(sessionStorage.getItem('user'));
+                if (!user) return;
+                const payload = {
+                    email: user.email,
+                    firstName: document.getElementById('pf-first').value.trim(),
+                    lastName: document.getElementById('pf-last').value.trim(),
+                    phone: document.getElementById('pf-phone').value.trim(),
+                    address: document.getElementById('pf-address').value.trim()
+                };
+                const res = await fetch('/api/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if (res.ok) {
+                    const updated = await res.json();
+                    const newUser = { ...user, firstName: updated.firstName, lastName: updated.lastName, phone: updated.phone, address: updated.address };
+                    sessionStorage.setItem('user', JSON.stringify(newUser));
+                    document.getElementById('user-name').textContent = `${newUser.firstName} ${newUser.lastName}`;
+                    document.getElementById('user-phone').textContent = newUser.phone || '';
+                    modal.classList.add('hidden'); modal.classList.remove('flex');
+                } else { alert('Failed to update profile'); }
+            });
+        }
+    });
+
+    // Inquiries bubble wiring
+    async function loadInquiries(email) {
+        try {
+            const res = await fetch(`/api/inquiries?email=${encodeURIComponent(email)}`);
+            if (!res.ok) return [];
+            return await res.json();
+        } catch { return []; }
+    }
+    function renderInquiries(list, email) {
+        const wrap = document.getElementById('inq-list');
+        wrap.innerHTML = '';
+        list.forEach(inq => {
+            const row = document.createElement('div');
+            row.className = 'py-3 flex items-start justify-between';
+            row.innerHTML = `
+                <div class=\"pr-3\">
+                    <div class=\"font-medium\">${inq.subject}</div>
+                    <div class=\"text-sm text-gray-600\">${inq.message}</div>
+                    ${inq.adminReply ? `<div class=\\"mt-1 text-sm text-green-700\\">Reply: ${inq.adminReply}</div>` : ''}
+                </div>
+                <div class=\"flex items-center gap-2\">
+                    <button class=\"text-blue-600\" data-act=\"edit\" data-id=\"${inq.id}\">Edit</button>
+                    <button class=\"text-red-600\" data-act=\"del\" data-id=\"${inq.id}\">Delete</button>
+                </div>`;
+            wrap.appendChild(row);
+        });
+        wrap.querySelectorAll('button[data-act="edit"]').forEach(btn => btn.addEventListener('click', async (e) => {
+            const id = e.currentTarget.getAttribute('data-id');
+            const inq = list.find(x => x.id == id);
+            if (!inq) return;
+            const subject = prompt('Edit subject', inq.subject);
+            if (subject === null) return;
+            const message = prompt('Edit message', inq.message);
+            if (message === null) return;
+            const res = await fetch(`/api/inquiries/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userEmail: email, subject, message, status: inq.status }) });
+            if (res.ok) initInquiries(); else alert('Failed to save');
+        }));
+        wrap.querySelectorAll('button[data-act="del"]').forEach(btn => btn.addEventListener('click', async (e) => {
+            const id = e.currentTarget.getAttribute('data-id');
+            if (!confirm('Delete inquiry?')) return;
+            const res = await fetch(`/api/inquiries/${id}`, { method: 'DELETE' });
+            if (res.status === 204) initInquiries(); else alert('Failed to delete');
+        }));
+    }
+    async function initInquiries() {
+        const user = JSON.parse(sessionStorage.getItem('user') || '{}');
+        if (!user.email) return;
+        const data = await loadInquiries(user.email);
+        renderInquiries(data, user.email);
+    }
+    (function setupInquiryUI(){
+        const bubble = document.getElementById('inq-bubble');
+        const panel = document.getElementById('inq-panel');
+        const close = document.getElementById('inq-close');
+        const form = document.getElementById('inq-form');
+        if (bubble) bubble.addEventListener('click', () => { panel.classList.remove('hidden'); panel.classList.add('flex'); initInquiries(); });
+        if (close) close.addEventListener('click', () => { panel.classList.add('hidden'); panel.classList.remove('flex'); });
+        if (form) form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const user = JSON.parse(sessionStorage.getItem('user') || '{}');
+            if (!user.email) { alert('Please log in again'); return; }
+            const subject = document.getElementById('inq-subject').value.trim();
+            const message = document.getElementById('inq-message').value.trim();
+            if (!subject || !message) return;
+            const res = await fetch('/api/inquiries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userEmail: user.email, subject, message }) });
+            if (res.status === 201) { (document.getElementById('inq-form')).reset(); initInquiries(); } else { alert('Failed to add'); }
+        });
+    })();
+</script>
+</body>
+</html>

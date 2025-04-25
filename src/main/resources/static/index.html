@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreshWash - Welcome</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        async function loadItems(){
+            try{
+                const res = await fetch('/api/items');
+                return res.ok ? await res.json() : [];
+            }catch{return []}
+        }
+        function render(items){
+            const grid=document.getElementById('items');
+            grid.innerHTML='';
+            if(!items.length){
+                grid.innerHTML = '<div class="col-span-full text-center text-gray-500 py-10">No items yet.</div>';
+                return;
+            }
+            items.forEach(it=>{
+                const card=document.createElement('div');
+                card.className='bg-white rounded shadow overflow-hidden';
+                card.innerHTML=`<img class="w-full h-40 object-cover" src="${it.imageUrl||'https://via.placeholder.com/400x200?text=Item'}" alt="${it.name}"><div class="p-4"><h3 class="font-semibold">${it.name}</h3><p class="text-sm text-gray-600 mt-1">${it.description||''}</p></div>`;
+                grid.appendChild(card);
+            });
+        }
+        document.addEventListener('DOMContentLoaded', async ()=>{ render(await loadItems()); });
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="bg-blue-600 text-white">
+        <div class="max-w-6xl mx-auto p-4 flex items-center justify-between">
+            <div class="text-xl font-bold">FreshWash</div>
+            <a href="/login.html" class="bg-white text-blue-600 px-4 py-2 rounded">Sign In</a>
+        </div>
+    </div>
+    <div class="max-w-6xl mx-auto p-6">
+        <h2 class="text-xl font-semibold mb-4">Available Services</h2>
+        <div id="items" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+    </div>
+</body>
+</html>
+
+

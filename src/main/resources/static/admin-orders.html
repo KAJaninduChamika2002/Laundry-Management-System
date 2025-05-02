@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Orders</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .gradient-bg{background:linear-gradient(135deg,#3b82f6 0%,#1d4ed8 100%)}
+        .nav-item.active { background: #1d4ed8 !important; color: white !important; }
+        .nav-item:hover:not(.active) { background: #f3f4f6 !important; }
+    </style>
+    <script>
+        function guardAdmin(){
+            const u = sessionStorage.getItem('user');
+            if(!u){window.location.href='/login.html';return null}
+            const user = JSON.parse(u);
+            if(!user.email || !user.email.includes('wash.com')){window.location.href='/dashboard.html';return null}
+            return user;
+        }
+        async function loadAll(){
+            const res = await fetch('/api/orders/all');
+            return res.ok ? await res.json() : [];
+        }
+        async function loadTimeline(orderId){
+            const res = await fetch(`/api/orders/${orderId}/timeline`);
+            return res.ok ? await res.json() : [];
+        }
+        function timelineHtml(latestStatus){
+            const steps=['PICKUP','CLEANING','DELIVERY','COMPLETED'];
+            const idx = steps.indexOf(latestStatus||'PICKUP');
+            return `
+            <div class="flex items-center text-xs text-gray-600 mt-1">
+                ${steps.map((s,i)=>`<div class=\"flex items-center\"><div class=\"w-5 h-5 rounded-full ${i<=idx?'bg-blue-600':'bg-gray-300'}\"></div>${i<steps.length-1?'<div class=\\"w-8 h-0.5 '+(i<idx?'bg-blue-600':'bg-gray-300')+' mx-1\\"></div>':''}</div>`).join('')}
+            </div>`;
+        }
+        async function setStatus(id, toStatus){
+            const res = await fetch(`/api/orders/${id}/status`,{method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ toStatus, assignedStaffEmail: 'admin@wash.com' })});
+            return res.ok;
+        }
+        function render(list){
+            const tbody=document.getElementById('order-body');
+            tbody.innerHTML='';
+            list.forEach(o=>{
+                const tr=document.createElement('tr');
+                tr.className='border-b';
+                tr.innerHTML=`
+                    <td class=\"p-3\">#${o.id}</td>
+                    <td class=\"p-3\">${o.userEmail}</td>
+                    <td class=\"p-3\">${o.serviceType}</td>
+                    <td class=\"p-3\"><div>${o.status}</div><div id=\"tl-${o.id}\"></div></td>
+                    <td class=\"p-3\">${o.specialInstructions||''}</td>
+                    <td class=\"p-3\">
+                        <select data-id=\"${o.id}\" class=\"border rounded px-2 py-1\">
+                            <option ${o.status==='PICKUP'?'selected':''}>PICKUP</option>
+                            <option ${o.status==='CLEANING'?'selected':''}>CLEANING</option>
+                            <option ${o.status==='DELIVERY'?'selected':''}>DELIVERY</option>
+                            <option ${o.status==='COMPLETED'?'selected':''}>COMPLETED</option>
+                            <option ${o.status==='CANCELLED'?'selected':''}>CANCELLED</option>
+                        </select>
+                    </td>`;
+                tbody.appendChild(tr);
+                loadTimeline(o.id).then(tl=>{
+                    const latest = tl && tl.length ? tl[tl.length-1].toStatus : o.status;
+                    const el = document.getElementById(`tl-${o.id}`);
+                    if (el) el.innerHTML = timelineHtml(latest);
+                });
+            });
+            tbody.querySelectorAll('select[data-id]').forEach(sel=>sel.addEventListener('change', async (e)=>{
+                const id = e.currentTarget.getAttribute('data-id');
+                const toStatus = e.currentTarget.value;
+                const ok = await setStatus(id, toStatus);
+                if (!ok) alert('Failed to update');
+            }));
+        }
+        async function init(){
+            if(!guardAdmin()) return;
+            render(await loadAll());
+        }
+        document.addEventListener('DOMContentLoaded', init);
+        function logout(){sessionStorage.removeItem('user');window.location.href='/login.html'}
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="gradient-bg text-white p-6">
+        <div class="max-w-6xl mx-auto">
+            <h1 class="text-2xl font-bold mb-4">FreshWash Admin</h1>
+            <nav class="flex flex-wrap gap-2">
+                <a href="/admin-dashboard.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Dashboard</a>
+                <a href="/admin-items.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Manage Items</a>
+                <a href="/admin-orders.html" class="nav-item active bg-white text-blue-600 px-4 py-2 rounded">Orders</a>
+                <a href="/admin-prices.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Prices</a>
+                <a href="/admin-delivery.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Delivery</a>
+                <a href="/admin-finance.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Finance</a>
+                <a href="/admin-inquiries.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Inquiries</a>
+                <button class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded ml-auto" onclick="logout()">Logout</button>
+            </nav>
+        </div>
+    </div>
+    <div class="max-w-6xl mx-auto p-6">
+        <div class="bg-white rounded shadow">
+            <div class="p-4 border-b"><h3 class="text-lg font-semibold">Assigned Orders</h3></div>
+            <table class="w-full text-left">
+                <thead>
+                    <tr class="bg-gray-50 border-b">
+                        <th class="p-3">Order</th>
+                        <th class="p-3">Customer</th>
+                        <th class="p-3">Service</th>
+                        <th class="p-3">Status</th>
+                        <th class="p-3">Notes</th>
+                        <th class="p-3">Update</th>
+                    </tr>
+                </thead>
+                <tbody id="order-body"></tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>
+
+

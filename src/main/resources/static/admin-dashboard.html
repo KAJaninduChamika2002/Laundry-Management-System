@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .gradient-bg { background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); }
+        .nav-item.active { background: #1d4ed8 !important; color: white !important; }
+        .nav-item:hover:not(.active) { background: #f3f4f6 !important; }
+    </style>
+    <script>
+        async function fetchItems() {
+            try {
+                const res = await fetch('/api/items');
+                if (!res.ok) return [];
+                return await res.json();
+            } catch { return []; }
+        }
+
+        function renderItems(items) {
+            const container = document.getElementById('items-grid');
+            container.innerHTML = '';
+            items.forEach(it => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded shadow overflow-hidden';
+                card.innerHTML = `
+                    <img class="w-full h-40 object-cover" src="${it.imageUrl || 'https://via.placeholder.com/400x200?text=Item'}" alt="${it.name}">
+                    <div class="p-4">
+                        <h4 class="font-semibold">${it.name}</h4>
+                        <p class="text-sm text-gray-600 mt-1">${it.description || ''}</p>
+                    </div>`;
+                container.appendChild(card);
+            });
+        }
+
+        async function reloadItems() {
+            const items = await fetchItems();
+            renderItems(items);
+        }
+
+        async function handleAddItem(e) {
+            e.preventDefault();
+            const name = document.getElementById('item-name').value.trim();
+            const description = document.getElementById('item-description').value.trim();
+            const imageUrl = document.getElementById('item-image').value.trim();
+            if (!name) { alert('Name is required'); return; }
+            const res = await fetch('/api/items', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, description, imageUrl })
+            });
+            if (res.status === 201) {
+                (document.getElementById('add-item-form')).reset();
+                await reloadItems();
+            } else {
+                alert('Failed to add item');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const userJson = sessionStorage.getItem('user');
+            if (!userJson) {
+                window.location.href = '/login.html';
+                return;
+            }
+            const user = JSON.parse(userJson);
+            if (!user.email || !user.email.includes('wash.com')) {
+                window.location.href = '/dashboard.html';
+                return;
+            }
+            document.getElementById('welcome').textContent = `Admin: ${user.firstName} ${user.lastName}`;
+            document.getElementById('email').textContent = user.email;
+
+            document.getElementById('add-item-form').addEventListener('submit', handleAddItem);
+            reloadItems();
+        });
+
+        function logout() {
+            sessionStorage.removeItem('user');
+            window.location.href = '/login.html';
+        }
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="gradient-bg text-white p-6">
+        <div class="max-w-6xl mx-auto">
+            <h1 class="text-2xl font-bold mb-4">FreshWash Admin</h1>
+            <nav class="flex flex-wrap gap-2">
+                <a href="/admin-dashboard.html" class="nav-item active bg-white text-blue-600 px-4 py-2 rounded">Dashboard</a>
+                <a href="/admin-items.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Manage Items</a>
+                <a href="/admin-orders.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Orders</a>
+                <a href="/admin-prices.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Prices</a>
+                <a href="/admin-delivery.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Delivery</a>
+                <a href="/admin-finance.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Finance</a>
+                <a href="/admin-inquiries.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Inquiries</a>
+                <button class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded ml-auto" onclick="logout()">Logout</button>
+            </nav>
+        </div>
+    </div>
+    <div class="max-w-6xl mx-auto p-6 space-y-6">
+        <div class="bg-white rounded shadow p-6">
+            <h2 id="welcome" class="text-xl font-semibold mb-2"></h2>
+            <p class="text-gray-700">Email: <span id="email"></span></p>
+            <p class="text-gray-500 mt-4">Admin overview dashboard placeholder.</p>
+        </div>
+        <div class="bg-white rounded shadow p-6">
+            <h3 class="text-lg font-semibold mb-4">Add Laundry Item</h3>
+            <form id="add-item-form" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <input id="item-name" type="text" placeholder="Item name" class="border rounded px-3 py-2" required>
+                <input id="item-image" type="url" placeholder="Image URL" class="border rounded px-3 py-2">
+                <input id="item-description" type="text" placeholder="Short description" class="border rounded px-3 py-2 md:col-span-3">
+                <div class="md:col-span-3">
+                    <button type="submit" class="gradient-bg text-white px-4 py-2 rounded">Add Item</button>
+                </div>
+            </form>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="bg-white rounded shadow p-5">
+                <h3 class="font-semibold mb-2">Orders Today</h3>
+                <p class="text-3xl font-bold text-blue-600">12</p>
+            </div>
+            <div class="bg-white rounded shadow p-5">
+                <h3 class="font-semibold mb-2">In Progress</h3>
+                <p class="text-3xl font-bold text-yellow-600">7</p>
+            </div>
+            <div class="bg-white rounded shadow p-5">
+                <h3 class="font-semibold mb-2">Completed</h3>
+                <p class="text-3xl font-bold text-green-600">25</p>
+            </div>
+        </div>
+        <div>
+            <h3 class="text-lg font-semibold mb-4">All Items</h3>
+            <div id="items-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+        </div>
+    </div>
+</body>
+</html>
+
+

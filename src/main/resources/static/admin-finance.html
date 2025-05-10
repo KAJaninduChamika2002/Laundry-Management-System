@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finance Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .gradient-bg{background:linear-gradient(135deg,#3b82f6 0%,#1d4ed8 100%)}
+        .nav-item.active { background: #1d4ed8 !important; color: white !important; }
+        .nav-item:hover:not(.active) { background: #f3f4f6 !important; }
+    </style>
+    <script>
+        function guard(){const u=sessionStorage.getItem('user'); if(!u){window.location.href='/login.html';return null} const user=JSON.parse(u); if(!user.email||!user.email.includes('wash.com')){window.location.href='/dashboard.html';return null} return user;}
+        async function summary(){const r=await fetch('/api/billing/reports/summary'); return r.ok?await r.json():{totalInvoiced:0,totalPaid:0,outstanding:0};}
+        async function outstanding(){const r=await fetch('/api/billing/invoices/outstanding'); return r.ok?await r.json():[];}
+        async function invoicesByStatus(status){ const s=status?`?status=${encodeURIComponent(status)}`:''; const r=await fetch('/api/billing/invoices'+s); return r.ok?await r.json():[]; }
+        function fmt(x){return typeof x==='number'?x:x;}
+        async function renderTable(list){ const tb=document.getElementById('out-body'); tb.innerHTML=''; list.forEach(i=>{ const tr=document.createElement('tr'); tr.className='border-b'; tr.innerHTML=`<td class=\"p-3\">#${i.id}</td><td class=\"p-3\">${i.userEmail}</td><td class=\"p-3\">${i.orderId}</td><td class=\"p-3\">${i.total}</td><td class=\"p-3\">${i.status}</td>`; tb.appendChild(tr); }); }
+        async function applyFilter(){ const val=(document.getElementById('filter-status')).value; const list = val==='ALL' ? await invoicesByStatus('') : await invoicesByStatus(val); await renderTable(list); }
+        async function init(){ if(!guard())return; const s=await summary(); document.getElementById('total-inv').textContent=s.totalInvoiced; document.getElementById('total-paid').textContent=s.totalPaid; document.getElementById('outstanding').textContent=s.outstanding; await applyFilter(); }
+        document.addEventListener('DOMContentLoaded',init);
+        function logout(){sessionStorage.removeItem('user');window.location.href='/login.html'}
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="gradient-bg text-white p-6">
+        <div class="max-w-6xl mx-auto">
+            <h1 class="text-2xl font-bold mb-4">FreshWash Admin</h1>
+            <nav class="flex flex-wrap gap-2">
+                <a href="/admin-dashboard.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Dashboard</a>
+                <a href="/admin-items.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Manage Items</a>
+                <a href="/admin-orders.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Orders</a>
+                <a href="/admin-prices.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Prices</a>
+                <a href="/admin-delivery.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Delivery</a>
+                <a href="/admin-finance.html" class="nav-item active bg-white text-blue-600 px-4 py-2 rounded">Finance</a>
+                <a href="/admin-inquiries.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Inquiries</a>
+                <button class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded ml-auto" onclick="logout()">Logout</button>
+            </nav>
+        </div>
+    </div>
+    <div class="max-w-6xl mx-auto p-6 space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-white rounded shadow p-5"><div class="text-sm text-gray-500">Total Invoiced</div><div id="total-inv" class="text-2xl font-bold">0</div></div>
+            <div class="bg-white rounded shadow p-5"><div class="text-sm text-gray-500">Total Paid</div><div id="total-paid" class="text-2xl font-bold">0</div></div>
+            <div class="bg-white rounded shadow p-5"><div class="text-sm text-gray-500">Outstanding</div><div id="outstanding" class="text-2xl font-bold">0</div></div>
+        </div>
+        <div class="bg-white rounded shadow">
+            <div class="p-4 border-b flex items-center justify-between"><h3 class="text-lg font-semibold">Invoices</h3><div class="flex items-center gap-2"><label class="text-sm text-gray-600">Filter:</label><select id="filter-status" class="border rounded px-2 py-1" onchange="applyFilter()"><option value="ALL">All</option><option value="UNPAID">Unpaid</option><option value="PAID">Paid</option><option value="CANCELLED">Cancelled</option></select></div></div>
+            <table class="w-full text-left">
+                <thead><tr class="bg-gray-50 border-b"><th class="p-3">Invoice</th><th class="p-3">User</th><th class="p-3">Order</th><th class="p-3">Total</th><th class="p-3">Status</th></tr></thead>
+                <tbody id="out-body"></tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>
+
+

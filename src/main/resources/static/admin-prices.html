@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Prices</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .gradient-bg{background:linear-gradient(135deg,#3b82f6 0%,#1d4ed8 100%)}
+        .nav-item.active { background: #1d4ed8 !important; color: white !important; }
+        .nav-item:hover:not(.active) { background: #f3f4f6 !important; }
+    </style>
+    <script>
+        function guard(){
+            const u=sessionStorage.getItem('user');
+            if(!u){window.location.href='/login.html';return null}
+            const user=JSON.parse(u);
+            if(!user.email || !user.email.includes('wash.com')){window.location.href='/dashboard.html';return null}
+            return user;
+        }
+        async function listPrices(){ const r=await fetch('/api/billing/prices'); return r.ok?await r.json():[]; }
+        async function setPrice(serviceType, amount){
+            const r=await fetch('/api/billing/prices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({serviceType,amount})});
+            return r.ok;
+        }
+        function render(prices){
+            const map={WASH:'',DRY:'',IRON:''};
+            prices.forEach(p=>{ map[p.serviceType]=p.amount; });
+            ['WASH','DRY','IRON'].forEach(k=>{ const el=document.getElementById('p-'+k.toLowerCase()); if(el) el.value=map[k]||''; });
+        }
+        async function init(){ if(!guard())return; render(await listPrices()); }
+        async function save(){
+            const vals=[['WASH','p-wash'],['DRY','p-dry'],['IRON','p-iron']];
+            for(const [k,id] of vals){ const v=document.getElementById(id).value; if(v){ await setPrice(k, parseFloat(v)); } }
+            alert('Saved');
+        }
+        document.addEventListener('DOMContentLoaded',init);
+        function logout(){sessionStorage.removeItem('user');window.location.href='/login.html'}
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="gradient-bg text-white p-6">
+        <div class="max-w-6xl mx-auto">
+            <h1 class="text-2xl font-bold mb-4">FreshWash Admin</h1>
+            <nav class="flex flex-wrap gap-2">
+                <a href="/admin-dashboard.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Dashboard</a>
+                <a href="/admin-items.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Manage Items</a>
+                <a href="/admin-orders.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Orders</a>
+                <a href="/admin-prices.html" class="nav-item active bg-white text-blue-600 px-4 py-2 rounded">Prices</a>
+                <a href="/admin-delivery.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Delivery</a>
+                <a href="/admin-finance.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Finance</a>
+                <a href="/admin-inquiries.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Inquiries</a>
+                <button class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded ml-auto" onclick="logout()">Logout</button>
+            </nav>
+        </div>
+    </div>
+    <div class="max-w-4xl mx-auto p-6">
+        <div class="bg-white rounded shadow p-6 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div><label class="block text-sm mb-1">Wash</label><input id="p-wash" class="border rounded px-3 py-2 w-full" type="number" step="0.01"></div>
+                <div><label class="block text-sm mb-1">Dry</label><input id="p-dry" class="border rounded px-3 py-2 w-full" type="number" step="0.01"></div>
+                <div><label class="block text-sm mb-1">Iron</label><input id="p-iron" class="border rounded px-3 py-2 w-full" type="number" step="0.01"></div>
+            </div>
+            <button onclick="save()" class="gradient-bg text-white px-4 py-2 rounded">Save Prices</button>
+        </div>
+    </div>
+</body>
+</html>
+
+

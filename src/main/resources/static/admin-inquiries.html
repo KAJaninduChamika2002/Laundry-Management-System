@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Inquiries</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .gradient-bg{background:linear-gradient(135deg,#3b82f6 0%,#1d4ed8 100%)}
+        .nav-item.active { background: #1d4ed8 !important; color: white !important; }
+        .nav-item:hover:not(.active) { background: #f3f4f6 !important; }
+        .star-rating { display: inline-flex; gap: 2px; }
+        .star { cursor: pointer; font-size: 20px; color: #d1d5db; transition: color 0.2s; }
+        .star.active { color: #fbbf24; }
+        .star:hover { color: #fbbf24; }
+        .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); align-items:center; justify-content:center; z-index:50; }
+    </style>
+    <script>
+        function guardAdmin(){
+            const userJson=sessionStorage.getItem('user');
+            if(!userJson){window.location.href='/login.html';return null}
+            const user=JSON.parse(userJson);
+            if(!user.email||!user.email.includes('wash.com')){window.location.href='/dashboard.html';return null}
+            return user;
+        }
+        async function loadAll(){
+            const res=await fetch('/api/inquiries/all');
+            return res.ok?await res.json():[];
+        }
+        function render(list){
+            const tbody=document.getElementById('inq-body');
+            tbody.innerHTML='';
+            list.forEach(i=>{
+                const tr=document.createElement('tr');
+                tr.className='border-b';
+                const ratingStars = i.rating ? generateStars(i.rating, true) : 'No rating';
+                const reviewText = i.reviewText ? (i.reviewText.length > 50 ? i.reviewText.substring(0, 50) + '...' : i.reviewText) : 'No review';
+                tr.innerHTML=`
+                    <td class=\"p-3\">${i.id}</td>
+                    <td class=\"p-3\">${i.userEmail}</td>
+                    <td class=\"p-3 font-medium\">${i.subject}</td>
+                    <td class=\"p-3 text-sm text-gray-600\">${i.message}</td>
+                    <td class=\"p-3 text-sm\">${i.adminReply||''}</td>
+                    <td class=\"p-3\">${ratingStars}</td>
+                    <td class=\"p-3 text-sm text-gray-600\">${reviewText}</td>
+                    <td class=\"p-3\">
+                        <button class=\"text-blue-600 mr-2\" data-id=\"${i.id}\">Reply</button>
+                        <button class=\"text-green-600\" data-review-id=\"${i.id}\">Review</button>
+                    </td>`;
+                tbody.appendChild(tr);
+            });
+            tbody.querySelectorAll('button[data-id]').forEach(b=>b.addEventListener('click',async(e)=>{
+                const id=e.currentTarget.getAttribute('data-id');
+                const reply=prompt('Reply message');
+                if(reply===null) return;
+                const res=await fetch(`/api/inquiries/${id}/reply`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reply})});
+                if(res.ok) init(); else alert('Failed to reply');
+            }));
+            tbody.querySelectorAll('button[data-review-id]').forEach(b=>b.addEventListener('click',(e)=>{
+                const id=e.currentTarget.getAttribute('data-review-id');
+                openReviewModal(id);
+            }));
+        }
+        
+        function generateStars(rating, readonly = false) {
+            let stars = '';
+            for(let i = 1; i <= 5; i++) {
+                const active = i <= rating ? 'active' : '';
+                stars += `<span class="star ${active}" data-rating="${i}">★</span>`;
+            }
+            return `<div class="star-rating">${stars}</div>`;
+        }
+        
+        function openReviewModal(inquiryId) {
+            document.getElementById('review-modal').style.display = 'flex';
+            document.getElementById('review-inquiry-id').value = inquiryId;
+            document.getElementById('review-text').value = '';
+            document.getElementById('review-rating').value = '';
+            resetStars();
+        }
+        
+        function resetStars() {
+            document.querySelectorAll('#review-modal .star').forEach(star => {
+                star.classList.remove('active');
+            });
+        }
+        
+        function setStarRating(rating) {
+            document.querySelectorAll('#review-modal .star').forEach((star, index) => {
+                if (index < rating) {
+                    star.classList.add('active');
+                } else {
+                    star.classList.remove('active');
+                }
+            });
+        }
+        
+        async function submitReview() {
+            const inquiryId = document.getElementById('review-inquiry-id').value;
+            const reviewText = document.getElementById('review-text').value;
+            const rating = document.getElementById('review-rating').value;
+            
+            if (!rating || !reviewText.trim()) {
+                alert('Please provide both rating and review text');
+                return;
+            }
+            
+            const res = await fetch(`/api/inquiries/${inquiryId}/review`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reviewText, rating: parseInt(rating) })
+            });
+            
+            if (res.ok) {
+                document.getElementById('review-modal').style.display = 'none';
+                init();
+            } else {
+                alert('Failed to submit review');
+            }
+        }
+        
+        function closeReviewModal() {
+            document.getElementById('review-modal').style.display = 'none';
+        }
+        async function init(){
+            const admin=guardAdmin();
+            if(!admin) return;
+            const data=await loadAll();
+            render(data);
+        }
+        document.addEventListener('DOMContentLoaded',init);
+        function logout(){sessionStorage.removeItem('user');window.location.href='/login.html'}
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="gradient-bg text-white p-6">
+        <div class="max-w-6xl mx-auto">
+            <h1 class="text-2xl font-bold mb-4">FreshWash Admin</h1>
+            <nav class="flex flex-wrap gap-2">
+                <a href="/admin-dashboard.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Dashboard</a>
+                <a href="/admin-items.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Manage Items</a>
+                <a href="/admin-orders.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Orders</a>
+                <a href="/admin-prices.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Prices</a>
+                <a href="/admin-delivery.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Delivery</a>
+                <a href="/admin-finance.html" class="nav-item bg-white text-blue-600 px-4 py-2 rounded">Finance</a>
+                <a href="/admin-inquiries.html" class="nav-item active bg-white text-blue-600 px-4 py-2 rounded">Inquiries</a>
+                <button class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded ml-auto" onclick="logout()">Logout</button>
+            </nav>
+        </div>
+    </div>
+    <div class="max-w-6xl mx-auto p-6">
+        <div class="bg-white rounded shadow">
+            <div class="p-4 border-b"><h3 class="text-lg font-semibold">All Inquiries</h3></div>
+            <table class="w-full text-left">
+                <thead>
+                    <tr class="bg-gray-50 border-b">
+                        <th class="p-3">ID</th>
+                        <th class="p-3">User</th>
+                        <th class="p-3">Subject</th>
+                        <th class="p-3">Message</th>
+                        <th class="p-3">Reply</th>
+                        <th class="p-3">Rating</th>
+                        <th class="p-3">Review</th>
+                        <th class="p-3">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="inq-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Review Modal -->
+    <div id="review-modal" class="modal">
+        <div class="bg-white rounded shadow p-6 w-full max-w-lg">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold">Submit Review</h3>
+                <button onclick="closeReviewModal()" class="text-gray-600">✕</button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Rating</label>
+                    <div class="star-rating" id="review-stars">
+                        <span class="star" data-rating="1" onclick="setStarRating(1)">★</span>
+                        <span class="star" data-rating="2" onclick="setStarRating(2)">★</span>
+                        <span class="star" data-rating="3" onclick="setStarRating(3)">★</span>
+                        <span class="star" data-rating="4" onclick="setStarRating(4)">★</span>
+                        <span class="star" data-rating="5" onclick="setStarRating(5)">★</span>
+                    </div>
+                    <input type="hidden" id="review-rating" value="">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Review Text</label>
+                    <textarea id="review-text" class="border rounded px-3 py-2 w-full h-24" placeholder="Write your review..."></textarea>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="submitReview()" class="bg-blue-600 text-white px-4 py-2 rounded">Submit Review</button>
+                    <button onclick="closeReviewModal()" class="bg-gray-500 text-white px-4 py-2 rounded">Cancel</button>
+                </div>
+            </div>
+            <input type="hidden" id="review-inquiry-id" value="">
+        </div>
+    </div>
+
+    <script>
+        // Add event listeners for star rating
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('#review-modal .star').forEach((star, index) => {
+                star.addEventListener('click', function() {
+                    const rating = index + 1;
+                    document.getElementById('review-rating').value = rating;
+                    setStarRating(rating);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
+
+
